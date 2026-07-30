@@ -1,0 +1,168 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: smart-notification-platform
+  datasource:
+    url: ${DATASOURCE_URL:jdbc:postgresql://localhost:5432/smart_notification}
+    username: ${DATASOURCE_USERNAME:snp_user}
+    password: ${DATASOURCE_PASSWORD:snp_pass_2024}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+      pool-name: SNP-HikariPool
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          batch_size: 25
+          fetch_size: 100
+        order_inserts: true
+        order_updates: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    out-of-order: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: com.smartnotification.infrastructure.adapter.kafka.NotificationSerializer
+      properties:
+        enable.idempotence: true
+        acks: all
+        retries: 3
+        compression.type: snappy
+        linger.ms: 5
+        batch.size: 16384
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP:notification-group}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: com.smartnotification.infrastructure.adapter.kafka.NotificationSerializer
+      properties:
+        isolation.level: read_committed
+        max.poll.records: 100
+        heartbeat.interval.ms: 3000
+        session.timeout.ms: 45000
+    listener:
+      ack-mode: MANUAL_IMMEDIATE
+      concurrency: 3
+      missing-topics-fatal: false
+    topic:
+      notification-events: notification-events
+      notification-dlq: notification-events-dlq
+      partitions: 3
+      replication-factor: 1
+    streams:
+      application-id: ${spring.application.name}-streams
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      properties:
+        default.key.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
+        default.value.serde: org.springframework.kafka.support.serializer.JsonSerde
+        spring.json.trusted.packages: "*"
+        commit.interval.ms: 1000
+      state-dir: /tmp/kafka-streams
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: ${CIRCUIT_BREAKER_SLIDING_WINDOW_SIZE:10}
+        minimum-number-of-calls: ${CIRCUIT_BREAKER_MINIMUM_NUMBER_OF_CALLS:5}
+        failure-rate-threshold: ${CIRCUIT_BREAKER_FAILURE_RATE_THRESHOLD:50}
+        wait-duration-in-open-state: ${CIRCUIT_BREAKER_WAIT_DURATION_IN_OPEN:30s}
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - java.net.ConnectException
+          - java.net.SocketTimeoutException
+          - java.io.IOException
+    instances:
+      email-provider:
+        base-config: default
+      sms-provider:
+        base-config: default
+      push-provider:
+        base-config: default
+  retry:
+    configs:
+      default:
+        max-attempts: ${RETRY_MAX_ATTEMPTS:3}
+        wait-duration: ${RETRY_WAIT_DURATION:500ms}
+        retry-exceptions:
+          - java.net.ConnectException
+          - java.net.SocketTimeoutException
+          - java.io.IOException
+    instances:
+      email-retry:
+        base-config: default
+      sms-retry:
+        base-config: default
+      push-retry:
+        base-config: default
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers,retries,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+    circuitbreakers:
+      enabled: true
+    retries:
+      enabled: true
+  health:
+    circuitbreakers:
+      enabled: true
+    kafka:
+      enabled: true
+    db:
+      enabled: true
+
+logging:
+  level:
+    com.smartnotification: DEBUG
+    org.springframework.kafka: INFO
+    org.apache.kafka: WARN
+    io.github.resilience4j: DEBUG
+    org.hibernate.SQL: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+app:
+  providers:
+    email:
+      enabled: true
+      base-url: https://api.email-service.com
+      timeout-ms: 5000
+    sms:
+      enabled: true
+      base-url: https://api.sms-service.com
+      timeout-ms: 3000
+    push:
+      enabled: true
+      base-url: https://api.push-service.com
+      timeout-ms: 2000
+  notification:
+    default-max-retries: 3
+    dlq-retry-threshold: 3
