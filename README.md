@@ -7,6 +7,11 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue?logo=postgresql)
 ![Flyway](https://img.shields.io/badge/Flyway-10-red?logo=flyway)
 ![License](https://img.shields.io/badge/License-MIT-green)
+![Micrometer](https://img.shields.io/badge/Micrometer-1.13-brightgreen)
+![Prometheus](https://img.shields.io/badge/Prometheus-2.53-E6522C)
+![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-1.37-4A154B?logo=opentelemetry)
+![Zipkin](https://img.shields.io/badge/Zipkin-3.4-FF6C37)
+![Jaeger](https://img.shields.io/badge/Jaeger-1.60-60C5D4)
 
 **Plataforma de notificações resiliente, multi-canal e orientada a eventos.** Envia notificações por Email, SMS e Push com circuit breaker, retry inteligente, dead-letter queue e seleção automática do melhor canal baseada em preferências do usuário.
 
@@ -124,6 +129,10 @@ A Smart Notification Platform foi projetada para cenários onde a entrega de not
 | Flyway | 10.x | Migrações de banco |
 | Testcontainers | 1.19.8 | Testes de integração |
 | Docker | Compose V2 | Infraestrutura |
+| Prometheus | 2.53 | Métricas e monitoramento |
+| OpenTelemetry | 1.37 | Distributed tracing |
+| Zipkin | 3.4 | Trace visualization |
+| Jaeger | 1.60 | Trace visualization (OTLP) |
 
 ---
 
@@ -454,8 +463,28 @@ mvn flyway:repair
 |----------|-----------|
 | `/actuator/health` | Health check (DB, Kafka, CircuitBreaker) |
 | `/actuator/circuitbreakers` | Estados dos circuit breakers |
-| `/actuator/metrics` | Métricas de performance |
+| `/actuator/retries` | Configurações de retry |
+| `/actuator/metrics` | Métricas Micrometer |
+| `/actuator/prometheus` | Métricas no formato Prometheus |
 | `/actuator/info` | Informações da aplicação |
+| `/actuator/zipkin` | Tracing via OpenTelemetry + Zipkin |
+| `/actuator/otlp` | Tracing via OpenTelemetry + Jaeger |
+
+### Tracing Distribuído
+
+O projeto utiliza OpenTelemetry com exportadores para Zipkin e Jaeger:
+
+```yaml
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+```
+
+| Ferramenta | Endpoint | Visualização |
+|------------|----------|-------------|
+| **Zipkin** | `http://localhost:9411` | Traces e spans |
+| **Jaeger** | `http://localhost:16686` | Traces e dependências |
 
 ---
 
